@@ -24,7 +24,7 @@ sources:
 **In AI Product Development:** Dense retrieval plus BM25 fused (reciprocal rank fusion) for recall and robustness. Listed among the five RAG versions.
 
 <!-- generated:start (written by tools/vault.py build, do not edit) -->
-**Taught in:** [[ai-product-development-2026|AI Product Development]] (CAS in Cloud and Mobile Computing), [[fdd26-w5-rag|Weekend 5: Retrieval-augmented generation]] (Summer Workshop 2026: From Data to Solutions › MAS Applied Information and Data Science)
+**Taught in:** [[ai-product-development-2026|AI Product Development]] (CAS in Cloud and Mobile Computing), [[fdd26-w5-rag|Weekend 5: Retrieval-augmented generation]] (Summer Workshop 2026: From Data to Solutions › MAS ETH in AI and Digital Technology)
 **Applied in:** [[compliance-rag|Compliance RAG]], [[policy-compliance-agent|Policy-compliance verification agent]]
 **Broader chain:** [[information-retrieval|Information retrieval]]
 **Narrower:** [[over-retrieval|Over-retrieval]], [[rank-fusion|Rank fusion]]

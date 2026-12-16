@@ -77,7 +77,7 @@ sources:
 - *metric*: [[cosine-similarity|Cosine similarity]], [[recall-at-k|Recall@k]]
 - *tool*: [[google-colab|Google Colab]], [[openrouter|OpenRouter]], [[python|Python]], [[qdrant|Qdrant]], [[rank-bm25|rank_bm25]]
 **Wider areas (inferred):** [[artificial-intelligence|Artificial intelligence]], [[chunking|Chunking]], [[classification|Classification]], [[classification-metrics|Classification metrics (accuracy, balanced accuracy, F1)]], [[computer-science|Computer science]], [[data-management|Data management]], [[deep-learning|Deep learning]], [[ai-evaluation|Evaluation of AI systems]], [[information-retrieval|Information retrieval]], [[large-language-model|Large language model]], [[lexical-retrieval|Lexical retrieval]], [[machine-learning|Machine learning]], [[mathematics|Mathematics]], [[natural-language-processing|Natural language processing]], [[programming|Programming]], [[rag-evaluation|RAG evaluation]], [[rank-fusion|Rank fusion]], [[recall|Recall]], [[software-engineering|Software engineering]], [[supervised-learning|Supervised learning framework (model, loss, optimisation)]], [[vector-database|Vector database]], [[vector-similarity|Vector similarity]]
-**Part of:** [[fdd26-w5-rag|Weekend 5: Retrieval-augmented generation]], [[fdd26-summer-workshop|Summer Workshop 2026: From Data to Solutions]], [[mas-applied-information-data-science|MAS Applied Information and Data Science]]
+**Part of:** [[fdd26-w5-rag|Weekend 5: Retrieval-augmented generation]], [[fdd26-summer-workshop|Summer Workshop 2026: From Data to Solutions]], [[mas-applied-information-data-science|MAS ETH in AI and Digital Technology]]
 
 **Where to find more:** (local file links removed in this public copy)
 <!-- generated:end -->
