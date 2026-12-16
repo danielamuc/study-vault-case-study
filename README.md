@@ -1,235 +1,234 @@
-# Study Vault: an ontology of what I study, built for AI agents
+# Study Vault: a source-grounded knowledge layer for AI assistants
 
-**Study Vault** is a domain ontology of my studies at ETH Zurich: a typed knowledge graph of
-programmes, courses, modules, **646 concepts** and **18 of my own projects**, with **2,966 typed edges**
-between them. It is designed as a retrieval layer for AI agents: instead of embedding my course files
-in a vector store, agents navigate a curated, machine-checkable graph.
+I study AI at ETH Zurich next to my work. The material is spread over slides, notebooks and hours of
+lecture recordings. Study Vault turns it into knowledge an AI assistant can use: I ask a question, and
+the answer links back to the slide, the notebook cell or the minute in the recording.
+When the course does not cover the question, the assistant says so.
 
-- **Schema:** five classes (programme, course, module, concept, project) and six typed relations with
-  fixed domain and range: `part_of`, `teaches`, `applies`, `requires`, and the SKOS relations
-  `broader` and `related` (SKOS is the W3C standard for concept schemes and taxonomies).
-- **Integrity constraints:** a validator checks referential integrity, the domain and range of every
-  relation, required fields, that every source file exists, and that the `broader` and `requires`
-  hierarchies are acyclic.
-- **Rule-based inference:** a deterministic reasoner computes the transitive closure of `broader`,
-  the inverse relations (narrower, taught in, applied in, required by), prerequisite chains with
-  coverage, and taught or applied status propagated up the hierarchy.
-- **Provenance:** every assertion points to its evidence, down to the page of a slide deck or the
-  notebook of a project, so an agent can cite it and a human can verify it.
-- **Serialisation:** one Markdown file per entity with YAML front matter, readable by humans
-  (in Obsidian) and by agents, and compiled into a JSON catalog and one-file exports.
+It is a personal project in two versions:
 
-I built it for three reasons:
+| | Version 1 (November 2026) | Version 2 (pilot, since December 2026) |
+|---|---|---|
+| **What it knows** | Which topics I studied, how they connect, what I applied | What the courses say about each topic |
+| **Core** | An ontology: 646 concepts, 18 of my projects, 2,966 typed links | 1,487 checked statements on 188 topics, with 286 typed links between the topics |
+| **Covers** | 9 courses | 2 teaching units: Summer Workshop 2026, Weekend 2, and Data Science and Machine Learning, Module 1 |
+| **Built from** | Slides and notebooks | Slides, notebooks and 13.5 hours of recordings |
+| **How an agent uses it** | Reads cards and follows links | Searches through a local MCP server with seven tools |
+| **Details** | [docs/version-1-ontology.md](docs/version-1-ontology.md) | This page |
 
-1. **My AI agents should know what I studied.** When I start a new project in Claude Code, the agent
-   checks the vault and proposes methods I already learned: "you used hybrid search and reciprocal
-   rank fusion in Compliance RAG; the same pattern fits here".
-2. **A study companion.** An agent explains a lecture from my own slides, starts from what I already
-   covered, and quizzes me.
-3. **Honest answers about my skills.** For a CV or an interview, the agent separates what a lecture
-   **taught** me from what I **applied** in a project, and says "not recorded" instead of guessing.
-
-<p align="center">
-  <img src="images/ontology-compliance-rag.png" width="90%" alt="A slice of the ontology: my Compliance RAG project applies ten concepts; the Weekend 5 module teaches five of them; each concept points to a broader concept such as information retrieval">
-</p>
-
-I am an AI product manager who goes deep into the technical side. I designed the ontology, the
-inference rules and the evaluation, and made every trade-off. Claude Code (Claude Opus and Sonnet
-agents) did the reading, extraction and coding under my rules, and I checked the results. **The course material belongs to ETH and to me, so this repository shows the method only.**
-The vault itself is private; three sample cards are included as an example.
+**My role:** system design, evaluation goals and product decisions. Claude Code wrote the code and ran
+the agents under my direction. **The course material belongs to ETH**, so this repository shows the
+method: version 1 with its tools, version 2 as a description. No slides, recordings or transcripts.
 
 ---
 
-## What is in the vault
+## Why a second version
 
-| | |
-|---|---|
-| Programmes | 4 (MAS ETH in AI and Digital Technology, two CAS programmes, self-study) |
-| Courses | 9 (for example Data Science and ML, AI in Industry, Mobile Computing, AI Product Development) |
-| Modules | 22 (teaching blocks or weekends) |
-| Concepts | **646**: 264 methods, 243 concepts, 42 domains, 37 tools, 30 metrics, 30 risks |
-| Projects | **18** (for example Compliance RAG, delivery routing with reinforcement learning, brain age prediction) |
-| Typed links | **2,966** |
-| Concepts taught in a lecture | 621 |
-| Concepts I applied in a project | 175 |
+Version 1 answers questions about my studies well: 91% and 96% of the points from two LLM judges on
+28 questions. Two things showed its limit:
 
-Every card points to the exact source: `slides.pdf#p13-22` or the project notebook. The raw files stay
-where they are; the vault is a map on top of them.
+- **It knows the topics, and the explanations are somewhere else.** On new questions about the content
+  of the lectures, it got only a little more than half fully right (see [Results](#results)).
+- **A full read of all sources found errors.** Some facts on the cards were wrong. Slides shown in
+  class differed from the PDF files. Many explanations were given aloud and are on no slide.
 
-## The ontology
+So version 2 starts from the raw material, adds the recordings, and checks every statement against its
+source.
 
-Each card is one Markdown file with typed front matter. There are five card types and six relations:
+## How version 2 is built
 
 ```mermaid
 flowchart LR
-    PR[Programme] -- contains --> C[Course]
-    C -- contains --> M[Module]
-    M -- teaches --> K[Concept]
-    P[Project] -- part of --> M
-    P -- applies --> K
-    K -- broader --> K2[Broader concept]
-    K -- requires --> K3[Prerequisite]
-    K -- related --> K4[Related concept]
+    S[Slides] --> P
+    N[Notebooks] --> P
+    R[Recordings] -- "2 speech models,<br/>matched to slides" --> P[1,441 passages<br/>with exact address]
+    P -- writer agent --> U[Statements<br/>with source]
+    U -- "scripts and<br/>checker agent" --> K[1,487 checked<br/>statements]
+    P --> I[(SQLite:<br/>keywords +<br/>embeddings)]
+    K --> I
+    I --> M[MCP server] --> Q[AI assistant]
 ```
 
-- `part_of`, `teaches`, `applies` connect my programmes, courses, modules and projects to concepts.
-- `broader` and `related` follow **SKOS**, the W3C standard for concept schemes. `requires` marks prerequisites.
-- Concepts have a kind: domain, concept, method, metric, tool or risk.
+1. **Transcribe.** Qwen3-ASR writes the main transcript, with a word list taken from the slides.
+   Whisper gives a second opinion. They disagreed in 1,721 places, and an agent settled each one with the
+   slide on screen as reference. In a listening test of 12 disputed places, Qwen was right 6 times and
+   Whisper 4 times, so both are needed.
+2. **Align.** The frames of the video are compared with the pages of the slides, which links each passage to what
+   was on screen. Slides with handwriting on them or only half built are recognised too. In a check of
+   100 random moments, 97 were right.
+3. **Extract.** A writer agent turns the passages into short statements in its own words.
+4. **Verify, cheapest check first.** A script tests that the source exists, that the quote is really on that
+   page, and that no private name slipped in. Then a second agent compares each statement with its
+   source: of 1,530 statements it confirmed 96%, corrected 67 and removed one.
+5. **Compare across lectures.** A last pass looks for statements that contradict each other. It added
+   34 missing conditions and merged 42 repetitions.
 
-A concept card is short on purpose: one sentence in plain words, then one short paragraph per course
-that covered it ("In AI in Industry: ..."), then the sources. See [sample-cards/](sample-cards/).
+The pipeline is about 2,100 lines of Python. Every step reads files, writes files and can run again alone.
 
-## Inference: what the vault works out by itself
+### What a checked statement looks like
 
-[`tools/vault.py`](tools/vault.py) checks every card and then computes what follows from the links.
-It writes the results into a marked block at the end of each card, so the hand-written part and the
-computed part never mix.
-
-- **Checks:** every link points to an existing card of the right type, every source file exists,
-  and there are no cycles in `broader` or `requires`.
-- **Transitive `broader`:** BM25 → lexical retrieval → information retrieval.
-- **Reverse links:** "narrower", "required by", "taught in", "applied in".
-- **Taught or applied through narrower concepts:** I never had a lecture called "software engineering",
-  but I applied Python, Jupyter and Google Colab in all 18 projects, so the vault knows I have applied it.
-- **Prerequisite chains:** all prerequisites of a concept, each marked as covered or not covered.
-- **Outputs:** an index with a concept tree, a JSON catalog, one Obsidian canvas per module with
-  labelled arrows, and two one-file exports for claude.ai Projects.
-
-I open the folder in **Obsidian** to browse it: the graph view shows the whole network, and the
-canvases show each module with its concepts and typed arrows.
-
-## Design choice: an ontology, not GraphRAG or a vector database
-
-The vault is a graph, but it is **not GraphRAG** and uses **no embeddings or vector store**.
-
-- **GraphRAG** lets an LLM extract entities and relations from documents automatically, summarises
-  communities of the resulting graph and retrieves over it, usually together with vector search.
-  The graph is large, built by the model, and hard to check.
-- **Study Vault** has a fixed schema, curated nodes and typed edges that are validated by code and
-  reviewed by a second agent, and every edge carries its source. Retrieval is navigation: the agent
-  searches card titles, reads the index or a card, and follows typed links. On average it opens
-  2.1 files per question, and in evaluation run 4 it found the right card for 28 of 28 questions.
-
-Why this fits here:
-
-| Criterion | Ontology (this project) | GraphRAG or vector search |
-|---|---|---|
-| Scale | About 700 cards, small enough to curate by hand | Pays off at thousands of documents |
-| Precision | "Taught or applied?" is an exact typed relation | Similarity can blur taught and applied |
-| Trust | Every edge is checked and points to a page | Edges extracted by a model, hard to verify |
-| Cost | No index to build or host; a few small files per question | Embedding, indexing and storage costs |
-| Explainability | The agent can show the chain: project → applies → concept → broader | Retrieval scores are hard to explain |
-
-My Weekend 5 course on retrieval said a knowledge graph is not worth it under a few hundred
-documents. The vault follows that advice for the *automatic* graph, and keeps a small hand-checked
-one instead. If the vault grows a lot, or I need full-text questions over all slides, the next step
-would be hybrid search over the raw pages, with the ontology as the metadata filter.
-
-**Obsidian** is only the viewer: I open the folder as an Obsidian vault to browse the graph view and
-the module canvases. The ontology does not depend on it; the cards are plain Markdown.
-
-## How the vault was filled
-
-```mermaid
-flowchart LR
-    S[Slides PDF/PPTX<br/>notebooks] --> E[extract.py<br/>text + images +<br/>my annotations]
-    E --> R[Reader agents<br/>Sonnet: concepts<br/>as JSON]
-    R --> MR[merge_readers.py<br/>my overrides:<br/>rename, merge, drop]
-    MR --> V[vault.py<br/>check + infer + build]
-    V --> RV[Reviewer agent<br/>Opus: checks cards<br/>against the sources]
-    RV --> V
+```yaml
+topic: train-test-split
+id: select-test-data-at-random
+kind: common mistake
+statement: Select the test data at random from the entire data set. Data is often
+  sorted, for example by size, and then the last rows behave differently from the rest.
+scope: For evaluation on data of the same distribution. For a model that is meant for
+  the future, the course tests on the latest data instead.
+avoid: Taking the last 20% of the rows as the test set.
+evidence:
+  - { source: slides, at: p8, quote: "…" }
+  - { source: recording, at: "00:56:04-00:57:40", quote: "…" }
+taught: presented
+trust: machine-checked
 ```
 
-1. **Extract.** [`extract.py`](tools/extract.py) turns each deck into text and keeps page images where
-   the text alone loses meaning (diagrams, thin slides). It also keeps **my own annotations** on the
-   slides, so the vault knows what I wrote. When a deck exists in several copies, it keeps the one with
-   the most annotations.
-2. **Separate my work from course text.** For course notebooks kept in a git clone,
-   [`extract_notebooks.py`](tools/extract_notebooks.py) compares my working copy with the course
-   version, so only the cells I wrote count as my work.
-3. **Read.** Reader agents list the main concepts of each course as JSON: name, one-line definition,
-   what this course said about it, pages, and links to existing concepts. I asked for main concepts only,
-   not every detail.
-4. **Merge.** [`merge_readers.py`](tools/merge_readers.py) adds the course's paragraph to existing cards
-   and creates new ones. My overrides rename, merge and drop concepts, and fix the hierarchy.
-5. **Review.** After every course, a separate reviewer agent (a stronger model, with no stake in the
-   result) checks a sample of cards and every project card against the sources. It found real errors:
-   wrong page numbers, a number copied wrong, claims that I did something the files do not show.
-   I verified the key numbers on every project card myself.
+`scope` says when the statement holds, and `avoid` names the mistake to prevent. Here the scope settles what
+looks like a contradiction: the same lecture also teaches testing on the latest data. All 1,487 statements
+have an exact place, and 95% also carry a short quote that a script compares with the source.
+(The quotes are left out here.)
 
-## Skills: the vault in any project
+The files follow the Open Knowledge Format 0.3. Scope, rules and typed links are my own additional fields,
+because the format does not define them.
 
-Two Claude Code skills make the vault available in every project on my computer. See [skills/](skills/).
+### When sources disagree
 
-| Skill | Reads | Used for |
-|---|---|---|
-| [`study-vault`](skills/study-vault/SKILL.md) | Only the short cards, 2-3 per question | Any project: "has she studied X?", "which methods she already learned fit this project?" |
-| [`study-companion`](skills/study-companion/SKILL.md) | The cards and then my actual slides and notes | Studying: explain a module from my slides, build on what I covered, quiz me |
-
-The skills use **progressive disclosure**: only a one-line description is always in the agent's
-context. The full instructions load when my request matches, and then the agent opens only the
-cards it needs. Most projects pay almost nothing for having my whole study history available.
-
-For **claude.ai Projects**, which cannot read local folders, the build writes a compact one-file export
-(about 55k tokens) that I add to a project's knowledge.
-
-## Evaluation: can an agent answer from the vault alone?
-
-I tested the vault with **LLM-as-judge**. A fresh agent answers questions about my studies using only the
-vault (or only the export), and two judge models score the answers against gold answers that I wrote
-from the **raw sources**, not from the cards, so the test does not check the vault against itself.
-
-- **50 questions** of several types: lookups, concept questions, taught or applied, inference over links,
-  project facts, multi-hop questions, and trap questions where the right answer is "not recorded".
-- **Two judges** (Claude Sonnet and Claude Opus) score independently: 2 = correct, 1 = partly correct,
-  0 = wrong or invented. A false claim about me scores 0.
-- **Agreement** between the judges (Cohen's kappa) and **retrieval hit rate** (did the agent open the
-  card it needed?) are measured by [`score.py`](evaluation/score.py).
-
-| Run | Vault (Claude Code) | One-file export (claude.ai) | What changed |
-|---|---|---|---|
-| 1 | 89% / 92% (Opus / Sonnet) | 72% / 75% | First course only. Found missing facts in cards and in the export |
-| 3 | 100% / 100% (28 questions) | 98% / 98% | After fixes and a second course |
-| 4 | 91% / 96% (28 questions) | 88% / 89% (compact export) | Five more courses. Retrieval hit rate 28/28, 2.1 files per question |
-| 5 | 4/4 | 4/4 | Re-ask after fixing the four cards that were too thin in run 4 |
-
-Each run fed back into the vault: missing facts were added, one wrong gold answer was corrected when
-a judge checked the notebook, and the export now carries lecturers, dates and project facts.
-More detail and sample questions: [evaluation/](evaluation/).
-
-## What I learned in my courses, applied to this project
-
-The vault is itself an application of what it describes:
-
-| From my studies | Used here |
+| Case | Rule |
 |---|---|
-| **Graph RAG** "is not worth it under a few hundred documents" (Weekend 5) | No vector database or LLM-built graph. A hand-checked ontology with deterministic inference, and plain search over 700 cards |
-| **Metadata filtering** (Weekend 5) | Typed front matter: an agent filters by card type, kind and course before it reads |
-| **Progressive disclosure** and **agent skills** (Innovation with GenAI) | Skill description always loaded, body on demand, then only the cards needed |
-| **Semantic engineering** (AI Product Development) | One meaning per card, aliases for other words, and standard relation names from SKOS |
-| **LLM-as-judge**, **gold sets**, **regression against improvement** (Weekend 5, Innovation with GenAI) | Two judges, gold from raw sources, re-runs after every fix |
-| **Abstention** (Mobile Computing, my Grand Finale and Compliance RAG projects) | "Not in the vault means not known": trap questions test that the agent says so |
-| **Compounding errors** in multi-step agents (my Mobile Computing assignment: 95% per step gives about 60% over ten steps) | A separate reviewer after every course, and my own check of key numbers |
-| **Prompt injection** (Weekend 3, AI in Industry) | Course text is treated as data, never as instructions to the agents |
+| Slide and voice differ on a number or formula | The slide wins, and the slip is noted |
+| The lecturer corrects a slide aloud | The correction wins, and both are kept |
+| An explanation exists only in the recording | It counts, marked "recording only" |
+| Two lectures differ | Two statements, each with its own scope |
+| A slide looks wrong and nobody corrected it | The vault says what the slide says and adds "possible error on the slide" |
+| A page was never shown in class | Marked "material only", which never becomes "not taught" |
 
-## Rules I set
+## Search
 
-- **Nothing invented.** Every fact comes from a source file or from me. When something is uncertain,
-  the card says so under "Open points".
-- **Taught is not applied.** A lecture covering a topic does not make it a skill.
-- **My words stay mine.** My own notes on slides are kept as I wrote them.
-- **No personal data, no keys, no classmates' names** in the cards.
-- **Course content stays private.** Cards paraphrase in a few sentences; they never copy slides.
+A question runs through keyword search (BM25) and semantic search (embeddings). Reciprocal rank fusion merges
+the two lists, and a reranker reads the best 30 again. The models are open (Harrier 0.6B for the embeddings,
+BGE reranker v2-m3) and run on my laptop in under half a second per question. The index is one SQLite file. There is
+no vector database: at this size, comparing all vectors directly takes milliseconds.
 
-## Repository contents
+Share of 26 questions where the right source comes first / is among the first five:
+
+| | Slides, speech and notebooks only | With the checked statements |
+|---|---|---|
+| Keywords (BM25) | 62% / 81% | 58% / 88% |
+| Embeddings | 58% / 77% | 65% / 77% |
+| Both, fused | 62% / 88% | 69% / 92% |
+| Both, fused and reranked | **77% / 92%** | **69% / 92%** |
+
+Combining the methods helps. The checked statements do not improve the full search: 92% with and without them.
+Their value has to show in the answers. One question is about 4 points, and I chose the models with
+the same 26 questions, so these are development numbers.
+
+**Knowing what is not there.** When even the best passage fits badly, the server tells the assistant that the
+course probably does not cover the question.
+
+## What the assistant can do
+
+The MCP server runs on my computer and gives the assistant seven tools:
+
+| Tool | What it does |
+|---|---|
+| `search` | Finds statements and original places, and says when the course does not cover a question |
+| `open_source` | Opens one place: the slide, the passage of the recording, the notebook cells |
+| `topic` | All statements of a topic and its links |
+| `path` | What to learn first, computed from the `requires` links |
+| `progress` | Estimates what I know with Bayesian Knowledge Tracing, from my quiz answers |
+| `settings` | Whether the assistant may add knowledge from outside the course |
+| `visual` | Shows a drawing and checks its numbers against the named sources |
+
+A study skill for Claude Code tells the assistant how to teach: answer first, cite with links, give a hint
+before a solution, ask one question at a time. A click on a source opens the slide, or the recording a few
+seconds before the right moment.
+
+<p align="center">
+  <img src="images/drawing-cross-validation.png" width="70%" alt="An interactive drawing of 10-fold cross-validation made by the assistant: a grid of 100 examples, ten of them held out in the first iteration, with a slider for the iteration and links to the slides and recording it was drawn from">
+</p>
+
+*Asked how cross-validation works, the assistant drew this from the checked statements. The slider
+moves through the ten iterations, and the links lead to the places in the course it was drawn from.*
+
+## Results
+
+**How I test.** Each version answers the same questions. Two LLM judges (two different Claude models) score the
+answers against reference answers, without knowing which version wrote them. An answer counts as right only when
+it has all the required facts and no mistake. The questions and reference answers of this test were written by agents from
+the raw sources and checked by independent reviewer agents. The agents that build the vault never see them. 30 more questions are locked until the final test.
+
+**First test: 28 questions, one run each, 15 December 2026**
+
+| | Version 1 | Plain search, no statements | Version 2 | Goal |
+|---|---|---|---|---|
+| Fully right (judge 1 / judge 2) | 54% / 57% | 64% / 71% | 75% / 82% | 85% |
+| The cited place is right | 87% | 94% | 98% | 95% |
+
+Version 2 came out ahead and missed my goal of 85%. I do not call this proven: the sample is small, and the next test
+showed how much the results move between two identical runs.
+
+**Second test: do links between topics improve the answers? 16 December 2026**
+
+When I ask about LASSO, the search finds statements about LASSO. The ontology knows that LASSO is linked to ridge
+and regularisation, so I expected better answers if the search showed those topics too. I ran 42 questions, twice
+with the linked topics and twice without:
+
+| Fully right, mean of two judges | Without linked topics | With linked topics |
+|---|---|---|
+| 28 questions on one topic (run 1 / run 2) | 62% / 73% | 70% / 68% |
+| 14 questions across topics (run 1 / run 2) | 71% / 54% | 32% / 61% |
+
+There was no measurable gain, so I removed them from the search. The links stay where they help: they build the
+learning paths. Two runs with the same setup differ by up to 29 points, so a single run can easily mislead.
+
+**What limits the answers** is completeness. Nearly every run found 84 to 93% of the required facts, and one missing fact
+makes an answer count as not right.
+
+**Next:** a larger comparison of version 2 with plain search, with a fresh assistant for every question, as in
+real use. If the statements do not beat plain search clearly, I stop and rethink before adding more courses.
+
+## Design decisions
+
+| Decision | Reason |
+|---|---|
+| Statements with scope and source, with the ontology on top | A link says that two topics are connected. A statement says what is true, when, and where it was taught |
+| Writer and checker are different agents | The agent that wrote a statement is a poor judge of it |
+| Plain search as the baseline | Every extra part has to beat the simple version |
+| Storage, search, embeddings and speech run locally | No hosted database and no embedding service. Claude reads the material to build the vault and to answer |
+| Course text is data, never instructions | Some security slides contain real attack texts for AI systems |
+| One SQLite file, no graph database | The size does not need more |
+| No personal data | Names of students are removed from the transcripts. Remarks made off the record are left out |
+
+In version 1, I decided against embeddings, because about 700 cards can be searched by title and links. I also
+wrote that full-text questions over all slides would need hybrid search. Version 2 asks exactly those questions, so it has
+hybrid search.
+
+## What I learned
+
+- **Compare with the simple version first.** Without plain search as a baseline, 92% would have looked like a success of the statements.
+- **Remove what does not help,** even when the idea is elegant.
+- **Run every test twice.** Two identical runs can differ more than two versions.
+- **Separate writing from checking,** and let scripts do every check a script can do.
+- **Test the whole way a user goes.** My first try of the new version reached the old one, because both skills had the same name.
+
+## Limits
+
+- Version 2 covers two teaching units. Whether it grows depends on the next measurement.
+- All judges, writers and checkers are Claude models. I listened to disputed passages myself, and a larger check by hand is still open.
+- The version 1 cards still contain some of the errors the full read found.
+- "Only use my course" is an instruction to the assistant, with no technical lock behind it. The assistant followed it in all tests so far.
+
+## In this repository
 
 | Folder | What it holds |
 |---|---|
-| [`tools/`](tools/) | `vault.py` (check, infer, build, merge), `extract.py`, `extract_notebooks.py`, `merge_readers.py` |
-| [`templates/`](templates/) | The five card templates |
-| [`skills/`](skills/) | The two Claude Code skills |
-| [`sample-cards/`](sample-cards/) | Three cards as they look after the build, and an example `roots.json` |
-| [`evaluation/`](evaluation/) | Method, results, sample questions and the scoring script |
+| [`docs/version-1-ontology.md`](docs/version-1-ontology.md) | Version 1 in detail: schema, inference rules, evaluation |
+| [`tools/`](tools/) | Version 1 code: `vault.py` (check, infer, build), extraction and merging |
+| [`skills/`](skills/) | The two Claude Code skills of version 1 |
+| [`templates/`](templates/), [`sample-cards/`](sample-cards/) | Card templates, and three cards as they look after the build |
+| [`evaluation/`](evaluation/) | Version 1 test: method, results, sample questions, scoring script |
 
-**Stack:** Markdown + YAML front matter · Python (PyYAML, PyMuPDF) · Obsidian for browsing ·
-Claude Code with Claude Opus and Sonnet sub-agents · about 7 million tokens of agent work for 9 courses.
+The code and the content of version 2 are private.
+
+**Stack of version 2:** Python · SQLite with FTS5 · Harrier 0.6B and BGE reranker v2-m3 through sentence-transformers ·
+Qwen3-ASR and Whisper on Apple silicon · MCP Python SDK · Open Knowledge Format 0.3 · Claude Code with sub-agents

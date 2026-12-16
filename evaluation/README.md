@@ -1,4 +1,6 @@
-# Evaluation: LLM-as-judge
+# Evaluation of version 1: LLM-as-judge
+
+The tests of version 2 are on the [main page](../README.md#results).
 
 Can an AI agent answer questions about my studies correctly, using only the vault?
 
