@@ -44,7 +44,7 @@ The vault itself is private; three sample cards are included as an example.
 
 | | |
 |---|---|
-| Programmes | 4 (MAS Applied Information and Data Science, two CAS programmes, self-study) |
+| Programmes | 4 (MAS ETH in AI and Digital Technology, two CAS programmes, self-study) |
 | Courses | 9 (for example Data Science and ML, AI in Industry, Mobile Computing, AI Product Development) |
 | Modules | 22 (teaching blocks or weekends) |
 | Concepts | **646**: 264 methods, 243 concepts, 42 domains, 37 tools, 30 metrics, 30 risks |
