@@ -38,15 +38,15 @@ source.
 ## How version 2 is built
 
 ```mermaid
-flowchart LR
+flowchart TD
     S[Slides] --> P
+    R[Recordings] -- "2 speech models,<br/>matched to slides" --> P
     N[Notebooks] --> P
-    R[Recordings] -- "2 speech models,<br/>matched to slides" --> P[1,441 passages<br/>with exact address]
-    P -- writer agent --> U[Statements<br/>with source]
-    U -- "scripts and<br/>checker agent" --> K[1,487 checked<br/>statements]
-    P --> I[(SQLite:<br/>keywords +<br/>embeddings)]
-    K --> I
-    I --> M[MCP server] --> Q[AI assistant]
+    P[1,441 passages, each with an exact address]
+    P -- "writer agent, then<br/>scripts and checker agent" --> K[1,487 checked statements]
+    P --> I
+    K --> I[(One SQLite file:<br/>keywords + embeddings)]
+    I -- "MCP server, 7 tools" --> Q[AI assistant]
 ```
 
 1. **Transcribe.** Qwen3-ASR writes the main transcript, with a word list taken from the slides.
